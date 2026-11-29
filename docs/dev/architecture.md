@@ -163,7 +163,7 @@ Models use Pydantic v2 for validation and serialization.
 ### Config File Support
 
 - Location: `~/.instancepedia/config.toml`
-- Uses `tomllib` (Python 3.11+) or `tomli` (Python 3.9-3.10)
+- Uses `tomllib` (Python 3.11+) or `tomli` (Python 3.10)
 - Silent error handling for config file issues
 - `TomlConfigSettingsSource` custom pydantic settings source
 - `create_default_config()` generates example config content
