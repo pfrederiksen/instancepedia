@@ -6,7 +6,10 @@ import warnings
 import gc
 import sys
 import subprocess
+from pathlib import Path
 import time
+
+REPO_ROOT = str(Path(__file__).resolve().parents[1])
 
 
 class TestTextualAppExit:
@@ -89,7 +92,7 @@ if __name__ == "__main__":
             capture_output=True,
             text=True,
             timeout=15,
-            cwd="/Users/pfrederiksen/Documents/code/instancepedia",
+            cwd=REPO_ROOT,
             env={**dict(list(__import__('os').environ.items())), "PYTHONWARNINGS": "always"}
         )
 
@@ -156,7 +159,7 @@ if __name__ == "__main__":
             capture_output=True,
             text=True,
             timeout=15,
-            cwd="/Users/pfrederiksen/Documents/code/instancepedia",
+            cwd=REPO_ROOT,
             env={**dict(list(__import__('os').environ.items())), "PYTHONWARNINGS": "always::ResourceWarning"}
         )
 
@@ -257,7 +260,7 @@ if __name__ == "__main__":
             capture_output=True,
             text=True,
             timeout=20,
-            cwd="/Users/pfrederiksen/Documents/code/instancepedia",
+            cwd=REPO_ROOT,
             env={**dict(list(__import__('os').environ.items())), "PYTHONWARNINGS": "always::ResourceWarning"}
         )
 
