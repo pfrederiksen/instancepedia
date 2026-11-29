@@ -1,3 +1,5 @@
+![instancepedia](docs/images/header.png)
+
 # Instancepedia - EC2 Instance Type Browser
 
 **Browse AWS EC2 instance types with pricing in your terminal.**

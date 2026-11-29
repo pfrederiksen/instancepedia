@@ -414,11 +414,11 @@ git commit -m "Add new feature"  # ❌ Docs not updated
 **Good:**
 ```bash
 # Update both code and docs
-git add src/ README.md CLAUDE.md
+git add src/ README.md docs/dev/
 git commit -m "Add new feature with documentation"  # ✅ Docs updated
 ```
 
-**Solution:** Update relevant documentation files (README.md, CLAUDE.md, docs/.claude/) in the same commit as code changes.
+**Solution:** Update relevant documentation files (README.md, CONTRIBUTING.md, docs/dev/) in the same commit as code changes.
 
 ## Configuration Issues
 

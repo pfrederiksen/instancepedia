@@ -472,7 +472,7 @@ def test_instance_display(sample_instance):
 
 3. **Update documentation** (if needed):
    - README.md for user-facing changes
-   - CLAUDE.md for developer/architecture changes
+   - docs/dev/ for developer/architecture changes
    - Docstrings for new functions/classes
 
 4. **Check commit messages**:
@@ -505,7 +505,7 @@ def test_instance_display(sample_instance):
 
 ## Documentation
 - [ ] Updated README.md (if user-facing change)
-- [ ] Updated CLAUDE.md (if architectural change)
+- [ ] Updated docs/dev/ (if architectural change)
 - [ ] Added/updated docstrings
 
 ## Screenshots (if applicable)
@@ -538,7 +538,7 @@ Your contribution will be included in the next release! Thank you! 🎉
 - Adding configuration options
 - Modifying user-facing behavior
 
-**CLAUDE.md** - Update when:
+**docs/dev/** - Update when:
 - Adding new architectural patterns
 - Creating new services or components
 - Changing async/threading model
@@ -549,7 +549,7 @@ Your contribution will be included in the next release! Thank you! 🎉
 
 ```bash
 # After adding a new feature
-git add README.md CLAUDE.md
+git add README.md docs/dev/
 git commit -m "docs: Document new GPU filtering feature"
 ```
 
@@ -604,7 +604,7 @@ instancepedia/
 │   ├── release.sh           # Release automation
 │   └── publish.sh           # PyPI publishing
 ├── README.md
-├── CLAUDE.md
+├── docs/dev/
 ├── CONTRIBUTING.md
 ├── TROUBLESHOOTING.md
 ├── LICENSE
@@ -647,7 +647,7 @@ instancepedia/
 4. **Update help text** in screen's `compose()` method
 5. **Add tests** in `tests/test_tui_*.py`
 6. **Update README.md** with new keyboard shortcut
-7. **Update CLAUDE.md** if architectural change
+7. **Update docs/dev/** if architectural change
 
 Example:
 ```python
