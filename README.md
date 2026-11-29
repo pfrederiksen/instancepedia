@@ -143,6 +143,8 @@ instancepedia list --current-generation --format csv > instances.csv
 
 ## Installation
 
+Requires Python 3.10 or later (CI tests 3.10–3.13).
+
 ### From PyPI (Recommended)
 
 ```bash
