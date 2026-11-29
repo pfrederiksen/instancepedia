@@ -1126,11 +1126,11 @@ class TestCmdPresetsList:
 class TestCmdPresetsApply:
     """Tests for cmd_presets_apply function"""
 
-    @patch('src.cli.commands.instance_commands.Settings')
+    @patch('src.cli.commands.preset_commands.Settings')
     @patch('src.cli.commands.preset_commands.FilterPresetService')
-    @patch('src.cli.commands.instance_commands.InstanceService')
-    @patch('src.cli.commands.instance_commands.get_aws_client')
-    @patch('src.cli.commands.instance_commands.get_formatter')
+    @patch('src.cli.commands.preset_commands.InstanceService')
+    @patch('src.cli.commands.preset_commands.get_aws_client')
+    @patch('src.cli.commands.preset_commands.get_formatter')
     def test_cmd_presets_apply_success(self, mock_get_formatter, mock_get_client,
                                         mock_service_class, mock_preset_service_class,
                                         mock_settings_class, sample_instance_type):
@@ -1155,6 +1155,12 @@ class TestCmdPresetsApply:
         mock_preset.free_tier_only = False
         mock_preset.architecture = None
         mock_preset.instance_families = []
+        mock_preset.min_price = None
+        mock_preset.max_price = None
+        mock_preset.processor_family = None
+        mock_preset.network_performance = None
+        mock_preset.storage_type = None
+        mock_preset.nvme_support = None
 
         mock_preset_service = Mock()
         mock_preset_service.get_preset.return_value = mock_preset
@@ -1193,11 +1199,11 @@ class TestCmdPresetsApply:
 
         assert result == 1
 
-    @patch('src.cli.commands.instance_commands.Settings')
+    @patch('src.cli.commands.preset_commands.Settings')
     @patch('src.cli.commands.preset_commands.FilterPresetService')
-    @patch('src.cli.commands.instance_commands.InstanceService')
-    @patch('src.cli.commands.instance_commands.get_aws_client')
-    @patch('src.cli.commands.instance_commands.get_formatter')
+    @patch('src.cli.commands.preset_commands.InstanceService')
+    @patch('src.cli.commands.preset_commands.get_aws_client')
+    @patch('src.cli.commands.preset_commands.get_formatter')
     def test_cmd_presets_apply_with_filters(self, mock_get_formatter, mock_get_client,
                                              mock_service_class, mock_preset_service_class,
                                              mock_settings_class, sample_instance_type):
@@ -1222,6 +1228,12 @@ class TestCmdPresetsApply:
         mock_preset.free_tier_only = False
         mock_preset.architecture = "x86_64"
         mock_preset.instance_families = ["t3"]
+        mock_preset.min_price = None
+        mock_preset.max_price = None
+        mock_preset.processor_family = None
+        mock_preset.network_performance = None
+        mock_preset.storage_type = None
+        mock_preset.nvme_support = None
 
         mock_preset_service = Mock()
         mock_preset_service.get_preset.return_value = mock_preset

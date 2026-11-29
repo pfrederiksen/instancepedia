@@ -7,7 +7,7 @@ import time
 import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Callable
+from typing import Callable, Dict
 from decimal import Decimal
 from botocore.exceptions import ClientError, BotoCoreError
 

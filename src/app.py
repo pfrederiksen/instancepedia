@@ -1,5 +1,7 @@
 """Main application class"""
 
+from __future__ import annotations
+
 import asyncio
 import logging
 from textual.app import App, ComposeResult
@@ -584,12 +586,12 @@ class InstancepediaApp(App):
                 DebugLog.log(f"Traceback: {traceback.format_exc()}")
 
                 # Mark as done even on error
-                def do_mark_error():
+                def do_mark_error(err=str(e)):
                     try:
                         instance_list._pricing_loading = False
                         instance_list._update_status_bar()
                         status = instance_list.query_one("#status-text", Static)
-                        status.update(f"✗ Retry failed: {str(e)}")
+                        status.update(f"✗ Retry failed: {err}")
                         instance_list.set_timer(5.0, lambda: instance_list._update_status_bar())
                     except Exception:
                         pass

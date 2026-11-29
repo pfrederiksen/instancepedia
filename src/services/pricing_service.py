@@ -4,6 +4,7 @@ from botocore.exceptions import ClientError, BotoCoreError
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
+from typing import Dict, List
 import json
 import time
 import logging

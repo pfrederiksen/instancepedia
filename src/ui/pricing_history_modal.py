@@ -155,10 +155,10 @@ class PricingHistoryModal(ModalScreen):
             logger.error(f"Failed to fetch spot price history: {e}", exc_info=True)
             DebugLog.log(f"ERROR in _fetch_history: {e}")
 
-            def show_error():
+            def show_error(err=str(e)):
                 try:
                     text_widget = self.query_one("#history-text", Static)
-                    text_widget.update(f"Error loading spot price history:\n{str(e)}")
+                    text_widget.update(f"Error loading spot price history:\n{err}")
                 except Exception as inner_e:
                     logger.debug(f"Failed to show error: {inner_e}")
 
