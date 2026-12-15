@@ -4,7 +4,7 @@ import asyncio
 import re
 from textual.app import ComposeResult
 from textual.containers import Container, Vertical, Horizontal
-from textual.widgets import DataTable, Input, Static, Button, Footer
+from textual.widgets import DataTable, Input, Static, Button, Footer, Tree
 from textual.screen import Screen
 from textual import events
 from typing import TYPE_CHECKING
