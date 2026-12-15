@@ -4,7 +4,7 @@ import asyncio
 import re
 from textual.app import ComposeResult
 from textual.containers import Container, Vertical, Horizontal
-from textual.widgets import Tree, Input, Static, Label
+from textual.widgets import DataTable, Input, Static, Button, Footer
 from textual.screen import Screen
 from textual import events
 from typing import TYPE_CHECKING
@@ -21,6 +21,19 @@ from textual.containers import Vertical
 from src.ui.region_selector import RegionSelector
 from src.ui.filter_modal import FilterModal, FilterCriteria
 from src.ui.sort_options import SortOption
+from src.services.filter_preset_service import FilterPresetService
+
+
+# One-click filters. Names match built-in presets.
+QUICK_PRESETS = (
+    ("all", "All"),
+    ("small-dev", "Dev"),
+    ("web-server", "Web"),
+    ("database", "Database"),
+    ("gpu-ml", "GPU"),
+    ("arm-graviton", "Graviton"),
+    ("free-tier", "Free tier"),
+)
 
 
 def extract_family_name(instance_type: str) -> str:
@@ -103,6 +116,12 @@ def get_family_category(family: str) -> str:
     return 'Other'
 
 
+def _row_name(key: object) -> str:
+    """Textual row keys compare equal to their string, but ``str(key)`` does not."""
+    value = getattr(key, "value", None)
+    return value if isinstance(value, str) else str(key)
+
+
 class InstanceList(Screen):
     """Screen for displaying list of instance types"""
 
@@ -126,7 +145,8 @@ class InstanceList(Screen):
         self.free_tier_filter = False  # Deprecated - kept for backwards compatibility
         self.search_term = ""
         self.filter_criteria = FilterCriteria()  # Advanced filter criteria
-        self.sort_option = SortOption.DEFAULT  # Current sort option
+        self.sort_option = SortOption.PRICE_LOW_HIGH
+        self._active_preset = "all"
         self._pricing_loading = True  # Track if pricing is being loaded
         self._pricing_loaded_count = 0  # Track how many prices have been loaded
         self._pricing_failed_count = 0  # Track how many pricing requests failed
@@ -146,38 +166,183 @@ class InstanceList(Screen):
     def compose(self) -> ComposeResult:
         with Vertical():
             with Container(id="list-container"):
-                yield Static(
-                    f"EC2 Instance Types - {self._region}",
-                    id="header"
-                )
-                yield Static(
-                    "",
-                    id="pricing-status-header"
-                )
+                yield Static(f"instancepedia   {self._region}", id="header")
+                yield Static("", id="pricing-status-header")
+                with Horizontal(id="preset-bar"):
+                    for preset_id, label in QUICK_PRESETS:
+                        yield Button(
+                            label,
+                            id=f"preset-{preset_id}",
+                            classes="preset-chip active" if preset_id == "all" else "preset-chip",
+                        )
                 with Horizontal(id="search-container"):
-                    yield Label("Search: ", id="search-label")
                     yield Input(
-                        placeholder="Type to search...",
-                        id="search-input"
+                        placeholder="Search instance types",
+                        id="search-input",
                     )
-                yield Tree("Instance Types", id="instance-tree")
+                yield DataTable(id="instance-table")
                 with Horizontal(id="status-bar"):
                     yield Static("", id="status-text")
-                yield Static(
-                    "Enter: View | /: Search | F: Filters | S: Sort | R: Retry | C: Mark | V: Compare | E: Export | Esc: Back | Q: Quit",
-                    id="help-text"
-                )
+                yield Footer()
             if DebugLog.is_enabled():
                 yield DebugPane()
 
     def on_mount(self) -> None:
-        """Initialize the tree when screen is mounted"""
-        tree = self.query_one("#instance-tree", Tree)
+        """Build the table and focus it."""
+        table = self.query_one("#instance-table", DataTable)
+        table.cursor_type = "row"
+        table.zebra_stripes = True
+        for button in self.query(".preset-chip"):
+            button.can_focus = False
         self._update_pricing_header()
-        self._populate_tree()
+        self._populate_table()
         self._tree_initialized = True
-        # Focus the tree so it can receive keyboard input and scroll
-        tree.focus()
+        table.focus()
+
+    def _cells(self, inst: InstanceType) -> tuple[str, str, str, str, str, str]:
+        """One table row: name, vCPU, memory, arch, network, price."""
+        name = inst.instance_type
+        if inst in self._marked_for_comparison:
+            name = f"* {name}"
+        if FreeTierService.is_eligible(inst.instance_type):
+            name = f"{name}  free"
+
+        memory_gb = inst.memory_info.size_in_gb
+        memory = f"{memory_gb:.2f} GB" if memory_gb < 1 else f"{memory_gb:.1f} GB"
+
+        archs = inst.processor_info.supported_architectures or []
+        if "arm64" in archs and "x86_64" not in archs:
+            arch = "arm64"
+        elif archs:
+            arch = "x86" if archs[0] == "x86_64" else archs[0]
+        else:
+            arch = "-"
+
+        if inst.pricing and inst.pricing.on_demand_price is not None:
+            price = f"${inst.pricing.on_demand_price:.4f}"
+        elif self._pricing_loading:
+            price = "..."
+        else:
+            price = "-"
+
+        network = inst.network_info.network_performance or "-"
+        return (
+            name,
+            str(inst.vcpu_info.default_vcpus),
+            memory,
+            arch,
+            network,
+            price,
+        )
+
+    def _populate_table(self) -> None:
+        """Rebuild the flat, sorted table from the current filter."""
+        table = self.query_one("#instance-table", DataTable)
+        if not table.columns:
+            table.add_column("Instance", key="instance", width=28)
+            table.add_column("vCPU", key="vcpu", width=6)
+            table.add_column("Memory", key="memory", width=12)
+            table.add_column("Arch", key="arch", width=8)
+            table.add_column("Network", key="network", width=20)
+            table.add_column("$/hr", key="price", width=10)
+
+        cursor_key = None
+        try:
+            if table.row_count:
+                cell = table.coordinate_to_cell_key(table.cursor_coordinate)
+                cursor_key = _row_name(cell.row_key)
+        except Exception:
+            cursor_key = None
+
+        table.clear(columns=False)
+        instances = self.sort_option.sort(list(self.filtered_instance_types))
+        self._instance_type_map = {inst.instance_type: inst for inst in instances}
+        for inst in instances:
+            table.add_row(*self._cells(inst), key=inst.instance_type)
+
+        if cursor_key:
+            try:
+                table.move_cursor(row=table.get_row_index(cursor_key))
+            except Exception:
+                pass
+        # Rebuilding rows can hand focus back to the first button.
+        # Keep the cursor in the table unless the user is typing a search.
+        if not isinstance(self.focused, Input):
+            table.focus()
+        self._update_status_bar()
+
+    def _update_price_cells(self) -> None:
+        """Write newly arrived prices without rebuilding the whole table."""
+        table = self.query_one("#instance-table", DataTable)
+        for inst in self.filtered_instance_types:
+            try:
+                _, _, _, _, _, price = self._cells(inst)
+                table.update_cell(inst.instance_type, "price", price, update_width=False)
+            except Exception:
+                continue
+
+    def _current_instance(self) -> InstanceType | None:
+        table = self.query_one("#instance-table", DataTable)
+        if table.row_count == 0:
+            return None
+        try:
+            cell = table.coordinate_to_cell_key(table.cursor_coordinate)
+        except Exception:
+            return None
+        return self._instance_type_map.get(_row_name(cell.row_key))
+
+    def _open_cursor_row(self) -> None:
+        instance = self._current_instance()
+        if instance is not None:
+            self._navigate_to_detail(instance)
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        """Enter on a row opens that instance."""
+        instance = self._instance_type_map.get(_row_name(event.row_key))
+        if instance is not None:
+            self._navigate_to_detail(instance)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        button_id = event.button.id or ""
+        if not button_id.startswith("preset-"):
+            return
+        name = button_id[len("preset-"):]
+        if name == "all":
+            self.filter_criteria = FilterCriteria()
+            self._active_preset = "all"
+            self._apply_filters()
+        else:
+            self._apply_named_preset(name)
+        self._mark_preset_chips()
+        self.query_one("#instance-table", DataTable).focus()
+
+    def _apply_named_preset(self, name: str) -> None:
+        preset = FilterPresetService().get_preset(name)
+        if preset is None:
+            return
+        criteria = FilterCriteria()
+        criteria.min_vcpu = preset.min_vcpu
+        criteria.max_vcpu = preset.max_vcpu
+        criteria.min_memory_gb = preset.min_memory
+        criteria.max_memory_gb = preset.max_memory
+        if preset.has_gpu is True:
+            criteria.gpu_filter = "yes"
+        elif preset.has_gpu is False:
+            criteria.gpu_filter = "no"
+        criteria.current_generation = "yes" if preset.current_generation_only else "any"
+        criteria.burstable = "yes" if preset.burstable_only else "any"
+        criteria.free_tier = "yes" if preset.free_tier_only else "any"
+        criteria.architecture = preset.architecture or "any"
+        if preset.instance_families:
+            criteria.family_filter = ",".join(preset.instance_families)
+        self.filter_criteria = criteria
+        self._active_preset = name
+        self._apply_filters()
+
+    def _mark_preset_chips(self) -> None:
+        for preset_id, _label in QUICK_PRESETS:
+            button = self.query_one(f"#preset-{preset_id}", Button)
+            button.set_class(preset_id == self._active_preset, "active")
 
     def _group_instances_by_family(self, instances: list[InstanceType]) -> dict[str, list[InstanceType]]:
         """Group instances by family"""
@@ -402,38 +567,28 @@ class InstanceList(Screen):
             1 for inst in self.filtered_instance_types
             if free_tier_service.is_eligible(inst.instance_type)
         )
-        status = f"Showing {filtered} of {total} instance types"
+        status = f"{filtered} of {total} instance types"
         if free_tier_count > 0:
-            status += f" | 🆓 {free_tier_count} free tier eligible"
+            status += f"  ·  {free_tier_count} free tier"
 
         # Show active filters indicator
         if self.filter_criteria.has_active_filters():
-            status += " | 🔍 Filters active"
+            status += "  ·  filters on"
         elif self.free_tier_filter:
-            # Backwards compatibility
-            status += " | [Free Tier Filter Active]"
+            status += "  ·  free tier only"
 
         # Show sort order if not default
         if self.sort_option != SortOption.DEFAULT:
-            status += f" | 📊 {self.sort_option.display_name}"
+            status += f"  ·  {self.sort_option.display_name}"
 
-        # Add pricing loading status
+        # Price progress lives in the header so this line cannot disagree with it.
         if self._pricing_loading:
-            pricing_loaded = sum(
-                1 for inst in self.filtered_instance_types
-                if inst.pricing and inst.pricing.on_demand_price is not None
-            )
-            if filtered > 0:
-                status += f" | ⏳ Loading prices... ({pricing_loaded}/{filtered})"
-            else:
-                status += " | ⏳ Loading prices..."
+            pass
         elif self._pricing_failed_count > 0:
-            # Show failed pricing count and offer retry
-            status += f" | ⚠️ {self._pricing_failed_count} prices unavailable (Press R to retry)"
+            status += f"  ·  {self._pricing_failed_count} prices missing, r retries"
         elif self._total_prices > 0:
-            # Show cache statistics in status bar
             cache_pct = (self._cache_hits / self._total_prices * 100) if self._total_prices > 0 else 0
-            status += f" | 📦 Cache: {cache_pct:.0f}%"
+            status += f"  ·  {cache_pct:.0f}% cached"
 
         self.query_one("#status-text", Static).update(status)
 
@@ -460,7 +615,7 @@ class InstanceList(Screen):
 
         self.filtered_instance_types = filtered
         # Preserve expanded state when filtering
-        self._populate_tree()
+        self._populate_table()
 
     def _apply_search_filter(self, instances: list[InstanceType]) -> list[InstanceType]:
         """Apply search term filter"""
@@ -735,100 +890,36 @@ class InstanceList(Screen):
         return label
 
     def on_key(self, event: events.Key) -> None:
-        """Handle key presses including vim-style navigation (hjkl)"""
-        tree = self.query_one("#instance-tree", Tree)
-
-        # Vim-style navigation: j=down, k=up, l=expand/enter, h=collapse/back
-        # Only active when vim_keys is enabled in settings
-        if self._settings.vim_keys:
-            if event.key == "j":
-                # Move cursor down
-                event.prevent_default()
-                event.stop()
-                tree.action_cursor_down()
-                return
-            elif event.key == "k":
-                # Move cursor up
-                event.prevent_default()
-                event.stop()
-                tree.action_cursor_up()
-                return
-            elif event.key == "h":
-                # Collapse current node or go to parent
-                event.prevent_default()
-                event.stop()
-                cursor_node = tree.cursor_node
-                if cursor_node is not None:
-                    if cursor_node.is_expanded:
-                        cursor_node.collapse()
-                    elif cursor_node.parent is not None:
-                        tree.select_node(cursor_node.parent)
-                return
-            elif event.key == "l":
-                # Expand node or enter (same as enter for leaf nodes)
-                event.prevent_default()
-                event.stop()
-                cursor_node = tree.cursor_node
-                if cursor_node is not None:
-                    if cursor_node.data is not None:
-                        # Leaf node - navigate to detail
-                        instance_type_name = cursor_node.data
-                        if instance_type_name in self._instance_type_map:
-                            instance = self._instance_type_map[instance_type_name]
-                            self._navigate_to_detail(instance)
-                    elif not cursor_node.is_expanded:
-                        cursor_node.expand()
-                return
-
-        # Standard enter key handling
-        if event.key == "enter":
-            cursor_node = tree.cursor_node
-            if cursor_node is not None:
-                # Check if this is a leaf node (instance) or branch node (category/family)
-                # If node has data, it's an instance (leaf node) - navigate to details
-                if cursor_node.data is not None:
-                    event.prevent_default()
-                    event.stop()
-                    instance_type_name = cursor_node.data
-                    if instance_type_name in self._instance_type_map:
-                        instance = self._instance_type_map[instance_type_name]
-                        self._navigate_to_detail(instance)
-                else:
-                    # Branch node (category/family) - let Tree handle expand/collapse
-                    # Don't prevent default, let the Tree widget handle it naturally
-                    pass
+        """Vim keys when enabled. Enter is handled by the table."""
+        if not self._settings.vim_keys:
+            return
+        table = self.query_one("#instance-table", DataTable)
+        if event.key == "j":
+            event.prevent_default()
+            event.stop()
+            table.action_cursor_down()
+        elif event.key == "k":
+            event.prevent_default()
+            event.stop()
+            table.action_cursor_up()
+        elif event.key == "l":
+            event.prevent_default()
+            event.stop()
+            self._open_cursor_row()
+        elif event.key == "h":
+            # Flat list: h stays put. Escape still goes back.
+            event.prevent_default()
+            event.stop()
 
     def _navigate_to_detail(self, instance: InstanceType) -> None:
-        """Navigate to detail view for selected instance"""
-        try:
-            # Push detail screen BEFORE dismissing - same pattern as region selector
-            from src.ui.instance_detail import InstanceDetail
-            detail_screen = InstanceDetail(instance)
-            await_push = self.app.push_screen(detail_screen)
-            DebugLog.log(f"Pushed detail screen for: {instance.instance_type}")
-            self.app.refresh()
-            
-            # Wait for screen to mount, then dismiss this one
-            async def dismiss_after_detail_mounts():
-                try:
-                    await await_push
-                    DebugLog.log("Detail screen mounted, dismissing instance list")
-                    await asyncio.sleep(0.1)  # Give it time to render
-                    self.dismiss(instance)  # This will trigger the handler but detail is already on top
-                except Exception as e:
-                    DebugLog.log(f"Error in dismiss_after_detail_mounts: {e}")
-            
-            # Schedule the async task using the app's event loop
-            loop = asyncio.get_event_loop()
-            loop.create_task(dismiss_after_detail_mounts())
-        except Exception as e:
-            DebugLog.log(f"Error navigating to detail: {e}")
-            # Ignore errors if row doesn't exist
+        """Open the instance. Escape on that screen returns to this list."""
+        from src.ui.instance_detail import InstanceDetail
+        self.app.push_screen(InstanceDetail(instance))
 
     def action_cycle_sort(self) -> None:
         """Cycle to the next sort option"""
         self.sort_option = SortOption.get_next(self.sort_option)
-        self._populate_tree()
+        self._populate_table()
         # Show sort order in status bar for 3 seconds
         status = self.query_one("#status-text", Static)
         status.update(f"📊 Sorted by: {self.sort_option.display_name}")
@@ -867,6 +958,8 @@ class InstanceList(Screen):
             """Handle the filter modal result"""
             if criteria is not None:
                 self.filter_criteria = criteria
+                self._active_preset = ""
+                self._mark_preset_chips()
                 self._apply_filters()
                 # Update status bar to show active filters
                 if criteria.has_active_filters():
@@ -900,7 +993,12 @@ class InstanceList(Screen):
         self.query_one("#search-input", Input).focus()
 
     def action_back(self) -> None:
-        """Go back to region selector"""
+        """Leave search first. A second escape returns to the region list."""
+        search = self.query_one("#search-input", Input)
+        if search.has_focus:
+            search.value = ""
+            self.query_one("#instance-table", DataTable).focus()
+            return
         # Push region selector BEFORE dismissing - same pattern as detail screen
         try:
             from src.services.aws_client import AWSClient
@@ -932,18 +1030,10 @@ class InstanceList(Screen):
 
     def action_mark_for_comparison(self) -> None:
         """Mark/unmark current instance for comparison"""
-        tree = self.query_one("#instance-tree", Tree)
-        if not tree.cursor_node:
-            return
-
-        # Check if this is an instance node (has data)
-        if not tree.cursor_node.data:
-            return
-
-        instance_type_name = tree.cursor_node.data
-        instance = self._instance_type_map.get(instance_type_name)
+        instance = self._current_instance()
         if not instance:
             return
+        instance_type_name = instance.instance_type
 
         # Toggle marking
         if instance in self._marked_for_comparison:
@@ -958,7 +1048,7 @@ class InstanceList(Screen):
             DebugLog.log(f"Marked {instance_type_name} for comparison ({len(self._marked_for_comparison)}/2)")
 
         # Rebuild tree to update labels
-        self._populate_tree()
+        self._populate_table()
 
         # Update status bar to show marked count
         status = self.query_one("#status-text", Static)
@@ -1067,11 +1157,11 @@ class InstanceList(Screen):
         self._update_pricing_header()
         # Only rebuild tree if it's the first time (not during pricing updates)
         if not hasattr(self, '_tree_initialized'):
-            self._populate_tree()
+            self._populate_table()
             self._tree_initialized = True
         elif not loading:
             # Pricing is complete - do a final rebuild to show all pricing
-            self._populate_tree()
+            self._populate_table()
     
     def update_pricing_progress(self) -> None:
         """Update the tree to reflect pricing progress"""
@@ -1083,10 +1173,10 @@ class InstanceList(Screen):
             # Rebuild tree every 10 updates or if we have a significant number of new prices
             if self._last_pricing_update_count % 10 == 0:
                 # Rebuild with state preservation
-                self._populate_tree()
+                self._populate_table()
             else:
                 # Try to update in place (may not work, but worth trying)
-                self._update_tree_pricing()
+                self._update_price_cells()
     
     def _update_tree_pricing(self) -> None:
         """Update pricing information in existing tree nodes without rebuilding"""
@@ -1149,19 +1239,13 @@ class InstanceList(Screen):
                 )
                 total = len(self.all_instance_types)
 
-                # Show loading status
-                header.update(f"💰 ⏳ Loading on-demand prices... ({pricing_loaded}/{total} loaded)")
-                header.styles.color = "yellow"
+                header.update(f"Loading prices    {pricing_loaded} / {total}")
+                header.styles.color = "#ffb25e"
             else:
-                # Show final cache statistics (from actual pricing fetch)
                 if self._total_prices > 0:
                     cache_pct = (self._cache_hits / self._total_prices * 100) if self._total_prices > 0 else 0
-                    if self._cache_hits > 0:
-                        header.update(f"💰 Pricing loaded: {self._cache_hits}/{self._total_prices} from cache ({cache_pct:.0f}%)")
-                        header.styles.color = "green"
-                    else:
-                        header.update(f"💰 Pricing loaded: {self._total_prices} prices (0% cached)")
-                        header.styles.color = "cyan"
+                    header.update(f"{self._total_prices} prices    {cache_pct:.0f}% cached")
+                    header.styles.color = "#3dcc9a"
                 else:
                     header.update("")
         except Exception:

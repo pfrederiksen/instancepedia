@@ -441,31 +441,23 @@ The CLI now validates region names before making AWS API calls and suggests simi
 5. **Resize terminal and restart**:
    - Sometimes resizing fixes rendering issues
 
-### Problem: Tree categories not expanding
+### Problem: Enter does not open an instance
 
 **Symptoms:**
-- Pressing Enter doesn't expand categories
-- Categories show ">" but don't open
+- Enter leaves you on the instance table
 
 **Solutions:**
 
-1. **Use Space key instead**:
-   - Both Enter and Space should work
-   - Space is dedicated expand/collapse key
+1. **Highlight a row first**:
+   - The table opens whichever row is highlighted
+   - Arrow keys move the highlight. With vim keys on, `j` and `k` do the same and `l` opens the row
 
-2. **Wait for data to load**:
-   - Tree may not respond until instance types are loaded
-   - Check for "Loading..." in header
+2. **Leave the search box**:
+   - If the cursor is in the search field, Esc returns it to the table
 
-3. **Check if you're on a leaf node**:
-   - Instance types (leaves) open detail view
-   - Only categories and families expand
-
-4. **Restart the application**:
-   ```bash
-   # Press Q to quit, then restart
-   instancepedia --tui
-   ```
+3. **Wait for the table**:
+   - Enter on the region screen selects a region
+   - The instance table appears after AWS returns the catalog
 
 ### Problem: Search not working
 

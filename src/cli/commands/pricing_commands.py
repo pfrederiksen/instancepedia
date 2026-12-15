@@ -2,6 +2,7 @@
 
 import logging
 
+from src.models.region import is_region_code
 from src.services.instance_service import InstanceService
 from src.services.pricing_service import PricingService
 from src.cli.output import get_formatter
@@ -132,10 +133,19 @@ def cmd_compare_regions(args) -> int:
         status(f"Fetching {args.instance_type} from {len(regions)} regions...", args.quiet)
 
         results = []
+        # Use the profile the user asked for. Passing None here used the
+        # default credential chain even when --profile or config said otherwise.
+        profile = getattr(args, "profile", None)
 
         for region in regions:
+            if not is_region_code(region):
+                results.append({
+                    "region": region,
+                    "error": "Invalid region code",
+                })
+                continue
             try:
-                aws_client = get_aws_client(region, None)
+                aws_client = get_aws_client(region, profile)
                 instance_service = InstanceService(aws_client)
                 instances = instance_service.get_instance_types(fetch_pricing=False)
 

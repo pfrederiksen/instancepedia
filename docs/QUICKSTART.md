@@ -34,7 +34,7 @@ export AWS_PROFILE=your-profile
 instancepedia
 ```
 
-You'll see a hierarchical tree of EC2 instances organized by category and family. Pricing data will load in the background (takes ~30 seconds first time, then cached for 4 hours).
+You'll get a table of every instance type that region offers, sorted cheapest first. The names come from AWS as you launch, so newly released types are included without an app update. Prices fill in behind the table (about 30 seconds the first time, then cached for 4 hours).
 
 ### Essential Keyboard Shortcuts
 
@@ -46,7 +46,8 @@ You'll see a hierarchical tree of EC2 instances organized by category and family
 | `F` | Open filter modal |
 | `S` | Cycle sort order |
 | `Q` | Quit |
-| `?` | Show all shortcuts |
+
+The footer on each screen lists that screen's keys. The full set is in [Keyboard Shortcuts](KEYBOARD_SHORTCUTS.md).
 
 ### Your First Search
 

@@ -19,6 +19,25 @@ def region_type(value: str) -> str:
     )
 
 
+def _add_workload_filters(parser: argparse.ArgumentParser) -> None:
+    """Filters the README and the TUI already promise for list/search."""
+    parser.add_argument("--min-vcpu", type=int, default=None, help="Minimum vCPU count")
+    parser.add_argument("--max-vcpu", type=int, default=None, help="Maximum vCPU count")
+    parser.add_argument("--min-memory", type=float, default=None, help="Minimum memory in GB")
+    parser.add_argument("--max-memory", type=float, default=None, help="Maximum memory in GB")
+    parser.add_argument(
+        "--current-generation",
+        action="store_true",
+        help="Only current-generation instance types",
+    )
+    parser.add_argument(
+        "--sort",
+        choices=["name", "price", "vcpu", "memory"],
+        default="name",
+        help="Sort results (default: name). --sort price fetches prices.",
+    )
+
+
 def add_common_args(parser: argparse.ArgumentParser):
     """Add common arguments to a parser"""
     parser.add_argument(
@@ -129,6 +148,7 @@ def _add_list_parsers(subparsers: argparse._SubParsersAction):
         action="store_true",
         help="Include pricing information (slower)"
     )
+    _add_workload_filters(list_parser)
     list_parser.set_defaults(func=commands.cmd_list)
 
     # Show command
@@ -210,6 +230,7 @@ def _add_list_parsers(subparsers: argparse._SubParsersAction):
         action="store_true",
         help="Include pricing information (slower)"
     )
+    _add_workload_filters(search_parser)
 
     # Override the search term to be used as --search
     def search_wrapper(args):
@@ -303,6 +324,12 @@ def _add_comparison_parsers(subparsers: argparse._SubParsersAction):
         type=str,
         required=True,
         help="Comma-separated list of regions (e.g., us-east-1,us-west-2,eu-west-1)"
+    )
+    compare_regions_parser.add_argument(
+        "--profile",
+        type=str,
+        default=None,
+        help="AWS profile name (default: from config)",
     )
     compare_regions_parser.add_argument(
         "--format",

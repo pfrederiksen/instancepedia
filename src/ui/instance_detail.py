@@ -45,7 +45,8 @@ class InstanceDetail(Screen):
         DebugLog.log("InstanceDetail.compose() called")
         with Vertical():
             with Container(id="detail-container"):
-                yield Static("Instance Type Details", id="header")
+                yield Static(self.instance_type.instance_type, id="header")
+                yield Static("", id="detail-summary")
                 with ScrollableContainer(id="detail-content"):
                     yield Static("Loading...", id="detail-text")  # Show something immediately
                 yield Static(
@@ -345,8 +346,21 @@ class InstanceDetail(Screen):
             is_free_tier = self.free_tier_service.is_eligible(inst.instance_type)
             free_tier_info = self.free_tier_service.get_info()
 
+            summary = self.query_one("#detail-summary", Static)
+            memory_gb = inst.memory_info.size_in_gb
+            memory = f"{memory_gb:.2f} GB" if memory_gb < 1 else f"{memory_gb:.1f} GB"
+            bits = [
+                f"{inst.vcpu_info.default_vcpus} vCPU",
+                memory,
+            ]
+            if inst.pricing and inst.pricing.on_demand_price is not None:
+                bits.append(f"${inst.pricing.on_demand_price:.4f}/hr")
+            if is_free_tier:
+                bits.append("free tier")
+            summary.update("   ".join(bits))
+
             lines = []
-            lines.append(f"Instance Type: {inst.instance_type}")
+            lines.append(inst.instance_type)
             lines.append("")
 
             # Free tier section

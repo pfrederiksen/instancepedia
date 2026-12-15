@@ -1,5 +1,7 @@
 """Region configuration and utilities"""
 
+import re
+
 
 # Common AWS regions
 AWS_REGIONS: dict[str, str] = {
@@ -45,4 +47,19 @@ def get_region_list() -> list[tuple[str, str]]:
 def is_valid_region(region: str) -> bool:
     """Check if a region code is valid"""
     return region in AWS_REGIONS
+
+
+# Region-shaped codes only. Rejects paths and other strings that must
+# never be used as a filename or as a boto3 region.
+_REGION_CODE = re.compile(r"^[a-z]{2}(?:-gov)?(?:-[a-z0-9]+)+-\d+$")
+
+
+def is_region_code(region: str) -> bool:
+    """Return True when `region` looks like an AWS region code.
+
+    This is intentionally stricter than "any string boto might accept".
+    A value that passes can be used in cache filenames and client calls
+    without escaping the cache directory.
+    """
+    return bool(region) and bool(_REGION_CODE.fullmatch(region))
 

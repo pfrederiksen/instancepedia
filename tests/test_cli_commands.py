@@ -867,7 +867,7 @@ class TestCmdCompareRegions:
         args = Mock()
         args.instance_type = "t3.micro"
         args.regions = "us-east-1,us-west-2"
-        args.profile = None
+        args.profile = "readonly"
         args.format = "table"
         args.output = None
         args.quiet = False
@@ -876,6 +876,8 @@ class TestCmdCompareRegions:
         result = commands.cmd_compare_regions(args)
 
         assert result == 0
+        assert mock_get_client.call_args_list
+        assert all(call.args[1] == "readonly" for call in mock_get_client.call_args_list)
 
     @patch('src.cli.commands.pricing_commands.PricingService')
     @patch('src.cli.commands.pricing_commands.InstanceService')

@@ -650,64 +650,28 @@ TUI tests use Textual's `app.run_test()` async context:
 
 ```python
 import pytest
-from textual.widgets import Tree
+from textual.widgets import DataTable
 
 @pytest.mark.asyncio
-async def test_instance_list_displays(mock_region):
+async def test_instance_list_displays(sample_instance_types):
     """Test instance list screen displays correctly"""
-    # Create test app
-    class InstanceListTestApp(App):
-        def __init__(self, region):
-            super().__init__()
-            self.region = region
-
-        def on_mount(self):
-            self.push_screen(InstanceList(self.region))
-
-    # Run test
-    app = InstanceListTestApp(mock_region)
+    app = InstanceListTestApp(sample_instance_types)
     async with app.run_test() as pilot:
-        # Wait for UI to update
         await pilot.pause()
 
-        # Get screen
         screen = app.screen
         assert isinstance(screen, InstanceList)
-
-        # Verify tree exists
-        tree = screen.query_one(Tree)
-        assert tree is not None
-
-        # Verify categories populated
-        assert len(tree.root.children) > 0
+        table = screen.query_one("#instance-table", DataTable)
+        assert table.row_count == len(sample_instance_types)
 
 @pytest.mark.asyncio
-async def test_instance_selection(mock_region, mock_instance):
-    """Test selecting an instance pushes detail screen"""
-    class InstanceListTestApp(App):
-        def __init__(self, region, instances):
-            super().__init__()
-            self.region = region
-            self.instances = instances
-
-        def on_mount(self):
-            screen = InstanceList(self.region)
-            screen.instances = self.instances
-            self.push_screen(screen)
-
-    app = InstanceListTestApp(mock_region, [mock_instance])
+async def test_instance_selection(sample_instance_types):
+    """Enter on the highlighted row opens the detail screen."""
+    app = InstanceListTestApp(sample_instance_types)
     async with app.run_test() as pilot:
         await pilot.pause()
-
-        # Simulate selection
-        screen = app.screen
-        tree = screen.query_one(Tree)
-
-        # Select first instance
         await pilot.press("enter")
         await pilot.pause()
-
-        # Verify detail screen pushed
         assert isinstance(app.screen, InstanceDetail)
 ```
 

@@ -229,7 +229,9 @@ await pricing_service.get_prices(
 
 ### UI Flicker During Pricing Updates
 
-**Issue:** Updating the TUI tree for every price causes excessive rebuilds and flicker.
+The instance list is a table. Prices update in place, and a full rebuild happens every tenth price. The notes below describe the earlier tree, which had the same problem: rebuilding on every price flickers.
+
+**Issue:** Updating the list for every price causes excessive rebuilds and flicker.
 
 **Bad:**
 ```python

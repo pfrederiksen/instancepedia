@@ -30,7 +30,8 @@ def cmd_presets_list(args) -> int:
         # Format and write output
         formatter = get_formatter(args.format)
         output = formatter.format_presets(presets_list)
-        write_output(output, args.output, args.quiet)
+        # `presets list` only declares --format. output/quiet are optional.
+        write_output(output, getattr(args, "output", None), getattr(args, "quiet", False))
 
         return 0
     except Exception as e:

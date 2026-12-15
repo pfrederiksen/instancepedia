@@ -100,8 +100,8 @@ class RegionSelector(Screen):
     def compose(self) -> ComposeResult:
         with Vertical():
             with Container(id="region-container"):
-                yield Static("EC2 Instance Type Browser", id="title")
-                yield Static("Select AWS Region:", id="region-label")
+                yield Static("instancepedia", id="title")
+                yield Static("Choose a region", id="region-label")
                 yield DataTable(id="region-table")
                 yield Static(
                     "Enter: Select | Esc/Q: Exit | ↑↓: Navigate",

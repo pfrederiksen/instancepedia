@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,10 @@ from datetime import datetime, timedelta
 import threading
 
 logger = logging.getLogger("instancepedia")
+
+# Cache keys become filenames. Only these characters are allowed, so a
+# region or instance type can never turn into a path (`/tmp/...`, `../`).
+_CACHE_KEY_UNSAFE = re.compile(r"[^A-Za-z0-9_-]")
 
 
 class PricingCache:
@@ -41,6 +46,9 @@ class PricingCache:
         """Create cache directory if it doesn't exist"""
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
+            # Prices are not secrets, but the directory should not be
+            # world-readable by default on a shared machine.
+            self.cache_dir.chmod(0o700)
             logger.debug(f"Cache directory: {self.cache_dir}")
         except Exception as e:
             logger.warning(f"Failed to create cache directory: {e}")
@@ -57,13 +65,23 @@ class PricingCache:
         Returns:
             Cache key string
         """
-        # Sanitize to create valid filename
-        safe_key = f"{region}_{instance_type}_{price_type}".replace(".", "_")
-        return safe_key
+        # Dots in instance types (t3.micro) become underscores, then anything
+        # that could change directories is stripped.
+        raw = f"{region}_{instance_type}_{price_type}".replace(".", "_")
+        safe_key = _CACHE_KEY_UNSAFE.sub("_", raw).strip("_") or "entry"
+        return safe_key[:180]
 
     def _get_cache_path(self, cache_key: str) -> Path:
-        """Get file path for cache entry"""
-        return self.cache_dir / f"{cache_key}.json"
+        """Get file path for cache entry, confined to the cache directory."""
+        filename = f"{cache_key}.json"
+        # A key that survived sanitizing is a single path segment. Refuse
+        # anything else before joining, then confirm the resolved path.
+        if filename != Path(filename).name or ".." in filename:
+            raise ValueError(f"Refusing unsafe cache key: {cache_key!r}")
+        path = (self.cache_dir / filename).resolve()
+        if path.parent != self.cache_dir.resolve():
+            raise ValueError(f"Cache path escaped cache directory: {path}")
+        return path
 
     def get(self, region: str, instance_type: str, price_type: str) -> float | None:
         """

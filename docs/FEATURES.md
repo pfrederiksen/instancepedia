@@ -16,19 +16,11 @@ Instancepedia provides comprehensive EC2 instance browsing capabilities in both 
 
 ### Instance Browsing
 
-- **Hierarchical Tree View**: Instances organized by category → family → type
-  - Compute Optimized (c5, c6i, c7g, etc.)
-  - Memory Optimized (r5, r6i, r7g, etc.)
-  - Storage Optimized (i3, i4i, d2, etc.)
-  - Accelerated Computing (p3, p4, g5, etc.)
-  - General Purpose (t3, m5, m6i, etc.)
+- **Live catalog**: Every launch calls `DescribeInstanceTypes` and follows every page. There is no instance list in the repo, so a type AWS publishes later is available on the next run in any region that offers it. One record the parser cannot read is skipped; the rest of the catalog still loads.
 
-- **Expandable/Collapsible Categories**: Navigate efficiently through 500+ instance types
+- **Priced table**: One row per instance type, with vCPU, memory, architecture, network, and on-demand price. The default order is price, lowest first. Preset chips (All, Dev, Web, Database, GPU, Graviton, Free tier) sit above the table.
 
-- **Real-Time Pricing Display**: See prices directly in the tree view
-  - On-demand hourly rate
-  - Spot price (when available)
-  - Pricing loads asynchronously without blocking UI
+- **Real-time pricing**: On-demand prices fill in after the table is on screen, and update in place. Spot, reserved, and savings-plan prices load when you open an instance.
 
 ### Instance Details View
 
@@ -94,14 +86,14 @@ Press `F` to open filter modal with extensive options:
 
 #### Filter Presets
 - **Built-in Presets**:
-  - Web Server (balanced compute/memory)
-  - Database (memory-optimized)
-  - Compute Intensive (high vCPU)
-  - GPU/ML (accelerated computing)
-  - Development (low-cost, small instances)
-  - Memory Intensive (high memory/vCPU ratio)
-  - Budget (lowest-cost instances)
-  - ARM (Graviton instances)
+  - `web-server`
+  - `database`
+  - `compute-intensive`
+  - `gpu-ml`
+  - `arm-graviton`
+  - `burstable`
+  - `free-tier`
+  - `small-dev`
 
 - **Custom Presets**: Save your own filter combinations
 - **Load Presets**: Quick-apply from dropdown
@@ -181,7 +173,7 @@ Press `E` to export current view:
 - **Vim Keybindings**: Optional hjkl navigation (`vim_keys = true` in config)
 - **Responsive Layout**: Adapts to terminal size
 - **Status Bar**: Shows current filters, sort order, marked instances
-- **Help Modal**: Press `?` for complete keyboard shortcut reference
+- **Footer**: Each screen lists its keys. The full set is in the keyboard reference
 
 ## CLI Features
 
@@ -403,7 +395,7 @@ instancepedia cache clear
 
 ### Lazy Loading
 
-- **TUI Tree View**: Expands categories on-demand
+- **Instance table**: Every type the region offers is listed as soon as `DescribeInstanceTypes` returns. Prices fill in afterwards
 - **Pricing Data**: Loads in background, UI remains responsive
 - **Spot History**: Only fetched when viewed
 - **Regional Data**: Only fetched for multi-region comparison

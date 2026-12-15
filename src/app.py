@@ -7,6 +7,7 @@ import logging
 from textual.app import App, ComposeResult
 from textual.screen import Screen
 from textual.containers import Container, Vertical
+from textual.theme import Theme
 from textual.widgets import Static, LoadingIndicator, Button
 from textual import events
 from textual.message import Message
@@ -29,6 +30,31 @@ logger = logging.getLogger("instancepedia")
 
 class InstancepediaApp(App):
     """Main application"""
+
+    TITLE = "instancepedia"
+    ENABLE_COMMAND_PALETTE = False
+    # Purple and amber, matching the project mark, on a dark surface.
+    _THEME = Theme(
+        name="instancepedia",
+        primary="#8b7cf7",
+        secondary="#3d348b",
+        accent="#ff8a3d",
+        warning="#ffb25e",
+        error="#e85d75",
+        success="#3dcc9a",
+        foreground="#f4f1ea",
+        background="#12141c",
+        surface="#1a1d29",
+        panel="#232636",
+        boost="#ff8a3d",
+        dark=True,
+        variables={
+            "scrollbar": "#8b7cf7",
+            "scrollbar-hover": "#ff8a3d",
+            "scrollbar-background": "#232636",
+            "footer-key-foreground": "#ff8a3d",
+        },
+    )
     
     class InstanceTypesLoaded(Message):
         """Message sent when instance types are loaded"""
@@ -51,9 +77,7 @@ class InstancepediaApp(App):
     #region-container {
         width: 100%;
         height: 1fr;
-        align: center middle;
-        border: solid $primary;
-        padding: 1;
+        padding: 1 2;
     }
     
     #title {
@@ -88,16 +112,16 @@ class InstancepediaApp(App):
     }
     
     #header {
-        text-align: center;
+        text-align: left;
         text-style: bold;
-        margin: 1;
-        color: $primary;
+        margin: 1 1 0 1;
+        color: $accent;
     }
     
     #pricing-status-header {
-        text-align: center;
-        margin: 1;
-        text-style: bold;
+        text-align: left;
+        margin: 0 1 1 1;
+        color: $text-muted;
     }
     
     #search-container {
@@ -141,9 +165,38 @@ class InstancepediaApp(App):
     }
     
     #detail-content {
-        margin: 1;
+        margin: 0 1 1 1;
         height: 1fr;
-        border: solid $primary;
+        border: solid $primary-darken-2;
+        background: $surface;
+    }
+
+    #detail-summary {
+        margin: 0 1;
+        color: $text;
+        text-style: bold;
+    }
+
+    #instance-table {
+        height: 1fr;
+        margin: 0 1;
+    }
+
+    #preset-bar {
+        height: 3;
+        margin: 0 1;
+    }
+
+    .preset-chip {
+        margin: 0 1 0 0;
+        min-width: 10;
+        height: 3;
+    }
+
+    .preset-chip.active {
+        background: $accent;
+        color: $background;
+        text-style: bold;
     }
     
     #detail-text {
@@ -154,6 +207,8 @@ class InstancepediaApp(App):
 
     def __init__(self, settings: Settings, debug: bool = False):
         super().__init__()
+        self.register_theme(self._THEME)
+        self.theme = "instancepedia"
         self.settings = settings
         self.current_region: str | None = None
         self.instance_types = []
@@ -566,7 +621,7 @@ class InstancepediaApp(App):
                         try:
                             instance_list._pricing_loading = False
                             instance_list._pricing_failed_count = total_failed
-                            instance_list._populate_tree()
+                            instance_list._populate_table()
                             instance_list._update_status_bar()
 
                             # Show success message
@@ -735,9 +790,15 @@ class InstancepediaApp(App):
             self.refresh()
 
     def on_instance_detail_dismissed(self, event: InstanceDetail.Dismissed) -> None:
-        """Handle instance detail dismissal"""
-        # Back to instance list
-        self.push_screen(InstanceList(self.instance_types, self.current_region))
+        """Handle instance detail dismissal.
+
+        The list stays on the stack under the detail screen, so escaping
+        already reveals it. Only build a new list if that one is gone.
+        """
+        if isinstance(self.screen, InstanceList):
+            return
+        if self.instance_types and self.current_region:
+            self.push_screen(InstanceList(self.instance_types, self.current_region))
 
 
 class LoadingScreen(Screen):

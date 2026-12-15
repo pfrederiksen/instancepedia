@@ -4,11 +4,25 @@ from enum import Enum
 from src.models.instance_type import InstanceType
 
 
+def _price_or_missing(inst: InstanceType) -> float:
+    """On-demand price, or infinity when the price has not loaded yet."""
+    if inst.pricing is None or inst.pricing.on_demand_price is None:
+        return float("inf")
+    return inst.pricing.on_demand_price
+
+
+def _price_high_key(inst: InstanceType) -> tuple:
+    """Priced instances first, most expensive at the top. Unpriced stay last."""
+    if inst.pricing is None or inst.pricing.on_demand_price is None:
+        return (1, 0.0, inst.instance_type)
+    return (0, -inst.pricing.on_demand_price, inst.instance_type)
+
+
 class SortOption(Enum):
     """Available sort options"""
     DEFAULT = ("Instance Type (A-Z)", lambda inst: inst.instance_type.lower())
-    PRICE_LOW_HIGH = ("Price (Low-High)", lambda inst: (inst.pricing.on_demand_price or float('inf'), inst.instance_type))
-    PRICE_HIGH_LOW = ("Price (High-Low)", lambda inst: (-(inst.pricing.on_demand_price or 0), inst.instance_type))
+    PRICE_LOW_HIGH = ("Price (Low-High)", lambda inst: (_price_or_missing(inst), inst.instance_type))
+    PRICE_HIGH_LOW = ("Price (High-Low)", _price_high_key)
     VCPU_LOW_HIGH = ("vCPU (Low-High)", lambda inst: (inst.vcpu_info.default_vcpus, inst.instance_type))
     VCPU_HIGH_LOW = ("vCPU (High-Low)", lambda inst: (-inst.vcpu_info.default_vcpus, inst.instance_type))
     MEMORY_LOW_HIGH = ("Memory (Low-High)", lambda inst: (inst.memory_info.size_in_gb, inst.instance_type))

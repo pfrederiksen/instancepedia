@@ -816,3 +816,88 @@ class TestPaginationDetails:
         assert instances[0].instance_type == "t3.medium"
         assert instances[1].instance_type == "t3.micro"
         assert instances[2].instance_type == "t3.small"
+
+    def test_unparseable_type_does_not_drop_the_rest(self):
+        """A new shape AWS returns is skipped; the other types stay."""
+        mock_client = Mock()
+        mock_client.region = "us-east-1"
+        good = {
+            "InstanceType": "t3.micro",
+            "VCpuInfo": {"DefaultVCpus": 2},
+            "MemoryInfo": {"SizeInMiB": 1024},
+            "NetworkInfo": {"NetworkPerformance": "Low"},
+            "ProcessorInfo": {"SupportedArchitectures": ["x86_64"]},
+            "EbsInfo": {"EbsOptimizedSupport": "default"},
+        }
+        mock_client.ec2_client.describe_instance_types.return_value = {
+            "InstanceTypes": [
+                {"InstanceType": "future.metal"},
+                good,
+            ]
+        }
+
+        real = InstanceType.from_aws_response
+
+        def flaky(*args):
+            data = args[-1]
+            if data.get("InstanceType") == "future.metal":
+                raise ValueError("unexpected accelerator block")
+            return real(data)
+
+        service = InstanceService(mock_client)
+        with patch.object(InstanceType, "from_aws_response", side_effect=flaky):
+            instances = service.get_instance_types(fetch_pricing=False)
+
+        assert [item.instance_type for item in instances] == ["t3.micro"]
+
+    def test_repeated_next_token_stops(self):
+        """A token AWS sends twice does not loop forever."""
+        mock_client = Mock()
+        mock_client.region = "us-east-1"
+        page = {
+            "InstanceTypes": [
+                {
+                    "InstanceType": "t3.micro",
+                    "VCpuInfo": {"DefaultVCpus": 2},
+                    "MemoryInfo": {"SizeInMiB": 1024},
+                    "NetworkInfo": {"NetworkPerformance": "Low"},
+                    "ProcessorInfo": {"SupportedArchitectures": ["x86_64"]},
+                    "EbsInfo": {"EbsOptimizedSupport": "default"},
+                }
+            ],
+            "NextToken": "same-token",
+        }
+        mock_client.ec2_client.describe_instance_types.return_value = page
+
+        service = InstanceService(mock_client)
+        instances = service.get_instance_types(fetch_pricing=False)
+
+        assert len(instances) == 2
+        assert mock_client.ec2_client.describe_instance_types.call_count == 2
+
+
+def test_async_catalog_reads_every_page():
+    """The optimizer's catalog walk follows NextToken, not just the first page."""
+    import asyncio
+    from src.services.instance_service import describe_all_instance_types
+
+    def record(name: str) -> dict:
+        return {
+            "InstanceType": name,
+            "VCpuInfo": {"DefaultVCpus": 2},
+            "MemoryInfo": {"SizeInMiB": 1024},
+            "NetworkInfo": {"NetworkPerformance": "Low"},
+            "ProcessorInfo": {"SupportedArchitectures": ["x86_64"]},
+            "EbsInfo": {"EbsOptimizedSupport": "default"},
+        }
+
+    ec2 = Mock()
+
+    async def describe(**params):
+        if "NextToken" not in params:
+            return {"InstanceTypes": [record("a1.medium")], "NextToken": "page-2"}
+        return {"InstanceTypes": [record("z1d.metal")]}
+
+    ec2.describe_instance_types = describe
+    instances = asyncio.run(describe_all_instance_types(ec2))
+    assert [item.instance_type for item in instances] == ["a1.medium", "z1d.metal"]

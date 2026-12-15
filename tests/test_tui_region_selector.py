@@ -128,7 +128,7 @@ class TestRegionSelector:
 
             title = app.screen.query_one("#title")
             assert title is not None
-            assert "EC2 Instance Type Browser" in str(title.render())
+            assert "instancepedia" in str(title.render())
 
     async def test_region_selector_help_text_displayed(self):
         """Test that help text is displayed"""

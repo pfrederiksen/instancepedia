@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import Mock, patch
 
 from textual.app import App
-from textual.widgets import Tree, Input, Static
+from textual.widgets import DataTable, Input, Static
 
 from src.ui.instance_list import (
     InstanceList,
@@ -111,8 +111,8 @@ class TestInstanceList:
         async with app.run_test() as pilot:
             await pilot.pause()
 
-            tree = app.screen.query_one("#instance-tree", Tree)
-            assert tree is not None
+            table = app.screen.query_one("#instance-table", DataTable)
+            assert table.row_count == len(sample_instance_types)
 
     async def test_instance_list_header_shows_region(self, sample_instance_types):
         """Test header shows region"""
@@ -409,16 +409,12 @@ class TestVimNavigation:
         async with app.run_test() as pilot:
             await pilot.pause()
 
-            tree = app.screen.query_one("#instance-tree")
-            initial_cursor = tree.cursor_line
+            table = app.screen.query_one("#instance-table", DataTable)
 
-            # Press j to move down
             await pilot.press("j")
             await pilot.pause()
 
-            # Cursor should have moved (or stayed if at last item)
-            # Just verify no error occurred
-            assert tree is not None
+            assert table.row_count > 0
 
     async def test_vim_k_key_moves_up_when_enabled(self, sample_instance_types):
         """Test k key moves cursor up when vim_keys is enabled"""
@@ -427,7 +423,7 @@ class TestVimNavigation:
         async with app.run_test() as pilot:
             await pilot.pause()
 
-            tree = app.screen.query_one("#instance-tree")
+            table = app.screen.query_one("#instance-table", DataTable)
 
             # Move down first
             await pilot.press("j")
@@ -437,7 +433,7 @@ class TestVimNavigation:
             await pilot.press("k")
             await pilot.pause()
 
-            assert tree is not None
+            assert table.row_count > 0
 
     async def test_vim_h_key_collapses_when_enabled(self, sample_instance_types):
         """Test h key collapses node when vim_keys is enabled"""
@@ -451,8 +447,8 @@ class TestVimNavigation:
             await pilot.pause()
 
             # Verify no error - h should collapse or go to parent
-            tree = app.screen.query_one("#instance-tree")
-            assert tree is not None
+            table = app.screen.query_one("#instance-table", DataTable)
+            assert table.row_count > 0
 
     async def test_vim_l_key_expands_when_enabled(self, sample_instance_types):
         """Test l key expands node when vim_keys is enabled"""
@@ -461,13 +457,25 @@ class TestVimNavigation:
         async with app.run_test() as pilot:
             await pilot.pause()
 
-            # Press l to expand/enter
-            await pilot.press("l")
-            await pilot.pause()
+            # l opens the row. Stub navigation so the test does not call AWS.
+            with patch.object(InstanceList, "_navigate_to_detail", return_value=None) as nav:
+                await pilot.press("l")
+                await pilot.pause()
+            nav.assert_called_once()
 
-            # Verify no error - l should expand node or navigate
-            tree = app.screen.query_one("#instance-tree")
-            assert tree is not None
+            table = app.screen.query_one("#instance-table", DataTable)
+            assert table.row_count > 0
+
+    async def test_enter_opens_the_cursor_row(self, sample_instance_types):
+        """Enter on the table opens the highlighted instance."""
+        app = InstanceListTestApp(sample_instance_types)
+
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            with patch.object(InstanceList, "_navigate_to_detail", return_value=None) as nav:
+                await pilot.press("enter")
+                await pilot.pause()
+            nav.assert_called_once()
 
     async def test_vim_keys_do_not_work_when_disabled(self, sample_instance_types):
         """Test vim keys do nothing when vim_keys is disabled"""
@@ -476,8 +484,7 @@ class TestVimNavigation:
         async with app.run_test() as pilot:
             await pilot.pause()
 
-            tree = app.screen.query_one("#instance-tree")
-            initial_cursor = tree.cursor_line
+            table = app.screen.query_one("#instance-table", DataTable)
 
             # Press j - should not move cursor (vim keys disabled)
             await pilot.press("j")
@@ -517,18 +524,14 @@ class TestLazyLoading:
         assert isinstance(screen._populated_families, set)
 
     async def test_instances_not_added_until_expanded(self, sample_instance_types):
-        """Test that instances are stored for lazy loading"""
+        """Every instance is in the table as soon as the screen opens."""
         app = InstanceListTestApp(sample_instance_types)
 
         async with app.run_test() as pilot:
             await pilot.pause()
 
-            # Family instances should be populated
-            assert len(app.screen._family_instances) > 0
-
-            # At least some families should have instances stored
-            total_stored = sum(len(instances) for instances in app.screen._family_instances.values())
-            assert total_stored > 0
+            table = app.screen.query_one("#instance-table", DataTable)
+            assert table.row_count == len(sample_instance_types)
 
     async def test_populate_family_instances_method(self, sample_instance_types):
         """Test _populate_family_instances method exists and works"""

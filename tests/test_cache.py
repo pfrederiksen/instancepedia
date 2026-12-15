@@ -292,6 +292,20 @@ class TestCacheKeyGeneration:
         assert "t3_micro" in cache_files[0].name
         assert "." not in cache_files[0].stem  # stem excludes extension
 
+    def test_cache_key_cannot_escape_directory(self, cache):
+        """Absolute paths and '..' stay inside the cache directory."""
+        cache.set("/tmp/pwned", "t3.micro", "on_demand", 1.25)
+        cache.set("us-east-1", "../../etc/passwd", "on_demand", 2.5)
+
+        root = cache.cache_dir.resolve()
+        written = [path for path in cache.cache_dir.rglob("*") if path.is_file()]
+        assert written
+        for path in written:
+            assert path.resolve().parent == root
+
+        assert cache.get("/tmp/pwned", "t3.micro", "on_demand") == 1.25
+        assert cache.get("us-east-1", "../../etc/passwd", "on_demand") == 2.5
+
     def test_different_price_types_separate_cache(self, cache):
         """Test on_demand and spot prices are cached separately"""
         cache.set("us-east-1", "t3.micro", "on_demand", 0.0104)

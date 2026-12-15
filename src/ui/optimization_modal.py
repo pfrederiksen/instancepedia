@@ -197,13 +197,10 @@ class OptimizationModal(ModalScreen):
                         savings_plan_3yr_no_upfront=savings_3yr
                     )
 
-                    # Fetch all instances for comparison
+                    # Every page, so a type past the first 100 can still be an alternative.
                     logger.debug(f"Fetching all instances in {self._region} for comparison")
-                    all_instances_response = await ec2_client.describe_instance_types()
-                    all_instances = [
-                        InstanceType.from_aws_response(inst_data)
-                        for inst_data in all_instances_response.get("InstanceTypes", [])
-                    ]
+                    from src.services.instance_service import describe_all_instance_types
+                    all_instances = await describe_all_instance_types(ec2_client)
 
                     # Fetch on-demand pricing for all alternative instances in batch
                     logger.debug(f"Fetching on-demand pricing for {len(all_instances)} alternatives")

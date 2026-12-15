@@ -54,7 +54,7 @@ class TestInstanceDetail:
             # Check header is present
             header = app.screen.query_one("#header", Static)
             assert header is not None
-            assert "Instance Type Details" in str(header.render())
+            assert sample_instance_type.instance_type in str(header.render())
 
     async def test_instance_detail_shows_instance_type(self, sample_instance_type):
         """Test instance type name is displayed"""

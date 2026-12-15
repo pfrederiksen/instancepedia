@@ -5,7 +5,7 @@
 **Browse AWS EC2 instance types with pricing in your terminal.**
 Interactive TUI for exploration. Scriptable CLI for automation.
 
-![Instance List Screen](https://raw.githubusercontent.com/pfrederiksen/instancepedia/main/screenshots/screenshot-instance-list.png)
+![Instance List Screen](screenshots/screenshot-instance-list.png)
 
 ## Quick Start
 
@@ -42,7 +42,7 @@ instancepedia pricing t3.micro
 instancepedia
 ```
 
-Press `?` for keyboard shortcuts. Press `F` to filter, `/` to search, `Enter` to see details.
+The list is a priced table, cheapest first. The footer shows the keys: `f` filters, `/` searches, Enter opens a type. Preset chips across the top (Dev, Web, Database, GPU, Graviton, Free tier) apply a saved filter in one keystroke.
 
 ### Find the Cheapest Instance for Your Workload
 
@@ -122,8 +122,9 @@ instancepedia list --current-generation --format csv > instances.csv
 
 ### Interactive TUI
 
-- **Hierarchical tree view** with categories → families → instances
-- **Real-time pricing** loading with 4-hour cache (instant on subsequent runs)
+- **Priced table** of every instance type the region currently offers, cheapest first
+- **Live catalog**: names come from `DescribeInstanceTypes`, so a type AWS releases later shows up on the next run
+- **Real-time pricing** with a 4-hour cache (instant on subsequent runs)
 - **Advanced filtering** by vCPU, memory, GPU, architecture, price, and more
 - **Smart search** with instant results as you type
 - **Cost optimization** with intelligent recommendations (spot, right-sizing, savings plans)

@@ -2,33 +2,27 @@
 
 Complete guide to keyboard shortcuts in Instancepedia's TUI mode.
 
-Press `?` in the TUI to view this help screen anytime.
+The footer on each screen lists that screen's keys. This page is the full set.
 
 ## Quick Reference
 
 | Key | Action |
 |-----|--------|
-| `?` | Show help modal with all shortcuts |
-| `Q` or `Esc` | Quit application / Close modal / Cancel |
+| `Q` | Quit |
+| `Esc` | Back, or cancel a modal |
 
 ## Navigation
 
-### Tree Navigation (Standard)
+The instance list is a table, cheapest first. Arrow keys move the highlight. Enter opens that instance, and Esc on the detail screen returns to the same list.
 
 | Key | Action |
 |-----|--------|
-| `↑` / `k` | Move up one item |
-| `↓` / `j` | Move down one item |
-| `←` / `h` | Collapse current category |
-| `→` / `l` | Expand current category |
-| `Home` | Jump to first item |
-| `End` | Jump to last item |
-| `Page Up` | Scroll up one page |
-| `Page Down` | Scroll down one page |
-| `Space` | Expand/collapse current node |
-| `Enter` | View instance details (if instance selected) |
+| `↑` / `↓` | Move the highlight |
+| `Enter` | Open the highlighted instance |
+| `Home` / `End` | First or last row |
+| `Page Up` / `Page Down` | Move a page |
 
-**Note**: `hjkl` Vim-style navigation is available when `vim_keys = true` in config.
+With `vim_keys = true` in config, `j` and `k` move the highlight and `l` opens the row. `h` stays put.
 
 ### Detail View Navigation
 
@@ -55,7 +49,7 @@ Press `?` in the TUI to view this help screen anytime.
 When search is active:
 - Type to search across instance types and attributes
 - Results filter in real-time as you type
-- Tree shows only matching instances
+- The table shows only matching instances
 
 ### Filter Modal
 
@@ -104,13 +98,14 @@ Current sort order is displayed in the status bar at the bottom.
 
 | Key | Action |
 |-----|--------|
-| `Enter` | View detailed specifications for selected instance |
-| `C` | Mark/unmark instance for comparison (max 2) |
-| `V` | Compare marked instances (requires exactly 2 marked) |
-| `P` | View spot price history (30 days) for selected instance |
-| `O` | View cost optimization recommendations for selected instance |
-| `R` | Compare pricing across all regions for selected instance |
-| `E` | Export current view to JSON and CSV |
+| `Enter` | Open the highlighted instance |
+| `C` | Mark or unmark the highlighted instance for comparison (max 2) |
+| `V` | Compare the marked instances (requires exactly 2) |
+| `S` | Cycle the sort order. The status line shows the current order |
+| `R` | Retry prices that failed to load |
+| `E` | Export the current view to JSON and CSV |
+
+Price history (`P`), optimization (`O`), and region comparison (`R`) are on the detail screen, not the list. On the list, `R` retries pricing.
 
 ### Instance Detail View
 
@@ -126,7 +121,7 @@ When viewing instance details (after pressing `Enter`):
 
 ## Comparison View
 
-After marking 2 instances and pressing `C`:
+After marking 2 instances with `C` and pressing `V`:
 
 | Key | Action |
 |-----|--------|
@@ -220,14 +215,9 @@ The status bar at the bottom shows:
 
 Example: `Filters: 3 active | Marked: 2 | Sort: Price (Low-High) | Showing: 45/823`
 
-## Help Modal
+## Footer
 
-| Key | Action |
-|-----|--------|
-| `?` | Show help modal (this reference) |
-| `↑` / `↓` | Scroll help text |
-| `Page Up` / `Page Down` | Scroll by page |
-| `Q` / `Esc` / `Space` / `Enter` | Close help modal |
+Each screen's footer lists the keys that work there. This document is the longer reference. There is no separate help modal.
 
 ## Vim-Style Navigation
 
@@ -239,8 +229,7 @@ When enabled:
 |----------|-----|--------|
 | `↑` | `k` | Move up |
 | `↓` | `j` | Move down |
-| `←` | `h` | Collapse / Move left |
-| `→` | `l` | Expand / Move right |
+| `Enter` | `l` | Open the highlighted instance |
 
 **Note**: Arrow keys still work when Vim keys are enabled.
 
@@ -250,8 +239,7 @@ Available from any screen:
 
 | Key | Action |
 |-----|--------|
-| `?` | Show help |
-| `Q` | Quit (or go back one level) |
+| `Q` | Quit |
 | `Esc` | Cancel / Go back |
 | `Ctrl+C` | Force quit |
 
@@ -285,20 +273,14 @@ Instancepedia is fully keyboard-driven:
 Some keys have different meanings depending on context:
 
 - **`Enter`**:
-  - In instance list: View details
-  - In filter modal: Apply filters
-  - In help modal: Close help
+  - On the instance table: open the highlighted instance
+  - On the region screen: choose the highlighted region
 
-- **`Q` / `Esc`**:
-  - In main list: Quit application
-  - In detail view: Return to list
-  - In modal: Close modal
-  - In filter modal: Cancel without applying
-
-- **`Space`**:
-  - In tree view: Expand/collapse node
-  - In filter modal checkbox: Toggle checkbox
-  - In export modal: Confirm export
+- **`Q`**: Quit
+- **`Esc`**:
+  - On the instance table: return to the region screen
+  - On a detail screen: return to the table
+  - In a modal: close it without applying
 
 ## Accessibility
 
@@ -344,10 +326,9 @@ vim_keys = true
 - Check `vim_keys = true` in `~/.instancepedia/config.toml`
 - Restart instancepedia after changing config
 
-**Help modal not showing?**
-- Press `Shift+/` (question mark) clearly
-- Try pressing `?` multiple times
-- Check terminal keyboard layout
+**Looking for a key?**
+- Read the footer on the current screen
+- This page lists the rest
 
 ## See Also
 

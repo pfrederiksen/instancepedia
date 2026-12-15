@@ -100,17 +100,25 @@ class FilterCriteria:
         """Create from CLI argument namespace.
 
         Maps CLI argument names to FilterCriteria fields.
+        Missing attributes stay at their defaults. Values that are not the
+        expected type are ignored, so a partially filled namespace cannot
+        turn into a filter of `Mock` or some other placeholder.
         """
         return cls(
-            search=getattr(args, 'search', None),
-            free_tier="yes" if getattr(args, 'free_tier_only', False) else "any",
-            family_filter=getattr(args, 'family', None) or "",
-            storage_type=_map_cli_storage_type(getattr(args, 'storage_type', None)),
-            nvme_support=getattr(args, 'nvme', None) or "any",
-            processor_family=getattr(args, 'processor_family', None) or "any",
-            network_performance=_map_cli_network_performance(getattr(args, 'network_performance', None)),
-            min_price=getattr(args, 'min_price', None),
-            max_price=getattr(args, 'max_price', None),
+            search=_arg_str(getattr(args, "search", None)),
+            min_vcpu=_arg_int(getattr(args, "min_vcpu", None)),
+            max_vcpu=_arg_int(getattr(args, "max_vcpu", None)),
+            min_memory_gb=_arg_float(getattr(args, "min_memory", None)),
+            max_memory_gb=_arg_float(getattr(args, "max_memory", None)),
+            current_generation="yes" if getattr(args, "current_generation", False) is True else "any",
+            free_tier="yes" if getattr(args, "free_tier_only", False) is True else "any",
+            family_filter=_arg_str(getattr(args, "family", None)) or "",
+            storage_type=_map_cli_storage_type(_arg_str(getattr(args, "storage_type", None))),
+            nvme_support=_arg_str(getattr(args, "nvme", None)) or "any",
+            processor_family=_arg_str(getattr(args, "processor_family", None)) or "any",
+            network_performance=_map_cli_network_performance(_arg_str(getattr(args, "network_performance", None))),
+            min_price=_arg_float(getattr(args, "min_price", None)),
+            max_price=_arg_float(getattr(args, "max_price", None)),
         )
 
     def has_active_filters(self) -> bool:
@@ -154,6 +162,25 @@ class FilterCriteria:
         self.nvme_support = "any"
         self.min_price = None
         self.max_price = None
+
+
+def _arg_str(value: object) -> str | None:
+    """A real string from argparse, or None when the attribute was never set."""
+    return value if isinstance(value, str) else None
+
+
+def _arg_int(value: object) -> int | None:
+    """A real int. Bool is a subclass of int and is not a vCPU count."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def _arg_float(value: object) -> float | None:
+    """A real number. Bool is rejected."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
 
 
 def _map_cli_storage_type(value: str | None) -> str:

@@ -10,6 +10,64 @@ from src.exceptions import AWSRegionError, InstanceTypeError
 
 logger = logging.getLogger("instancepedia")
 
+# DescribeInstanceTypes pages at 100. There is no local catalog: every name
+# the API returns for the region is shown, including types released later.
+_PAGE_SIZE = 100
+
+
+def instances_from_descriptions(records: list[dict]) -> tuple[list[InstanceType], int]:
+    """Parse a DescribeInstanceTypes page.
+
+    A single record AWS has shaped in a new way is skipped and logged.
+    The rest of the page is kept, so one unfamiliar type cannot hide the catalog.
+    """
+    parsed: list[InstanceType] = []
+    skipped = 0
+    for record in records:
+        name = record.get("InstanceType") or "unknown"
+        try:
+            parsed.append(InstanceType.from_aws_response(record))
+        except Exception:
+            skipped += 1
+            logger.warning(
+                "Skipping instance type %s; DescribeInstanceTypes record could not be parsed",
+                name,
+                exc_info=True,
+            )
+    return parsed, skipped
+
+
+def _take_page(response: dict, collected: list[InstanceType], seen_tokens: set[str]) -> str | None:
+    """Append one page and return the next token, or None when the catalog is complete."""
+    page, _skipped = instances_from_descriptions(response.get("InstanceTypes", []))
+    collected.extend(page)
+    token = response.get("NextToken")
+    if not token or token in seen_tokens:
+        return None
+    seen_tokens.add(token)
+    return token
+
+
+async def describe_all_instance_types(ec2_client) -> list[InstanceType]:
+    """Read every instance type the region currently offers.
+
+    Follows NextToken until AWS stops sending one. Callers must not stop
+    after the first page: a new type can land anywhere in the catalog.
+    """
+    collected: list[InstanceType] = []
+    seen_tokens: set[str] = set()
+    next_token: str | None = None
+    while True:
+        params: dict = {"MaxResults": _PAGE_SIZE}
+        if next_token:
+            params["NextToken"] = next_token
+        response = await ec2_client.describe_instance_types(**params)
+        next_token = _take_page(response, collected, seen_tokens)
+        if next_token is None:
+            break
+    collected.sort(key=lambda item: item.instance_type)
+    return collected
+
 
 class InstanceService:
     """Service for fetching EC2 instance types"""
@@ -25,35 +83,49 @@ class InstanceService:
 
     def get_instance_types(self, fetch_pricing: bool = False) -> list[InstanceType]:
         """
-        Fetch all available instance types for the region
-        
+        Fetch every instance type the region currently offers.
+
+        The list comes from DescribeInstanceTypes, not a list checked into
+        the repo, and every page is followed. A type AWS adds later shows
+        up on the next run. One record that cannot be parsed is skipped.
+
         Args:
             fetch_pricing: If True, fetch pricing information for each instance type (slower)
-        
+
         Returns:
             List of InstanceType objects
-            
+
         Raises:
             Exception: If API call fails
         """
-        instance_types = []
+        instance_types: list[InstanceType] = []
+        seen_tokens: set[str] = set()
         next_token = None
+        skipped = 0
 
         try:
             while True:
-                params = {"MaxResults": 100}
+                params: dict = {"MaxResults": _PAGE_SIZE}
                 if next_token:
                     params["NextToken"] = next_token
 
                 response = self.aws_client.ec2_client.describe_instance_types(**params)
+                page, page_skipped = instances_from_descriptions(
+                    response.get("InstanceTypes", [])
+                )
+                instance_types.extend(page)
+                skipped += page_skipped
 
-                for instance_data in response.get("InstanceTypes", []):
-                    instance_type = InstanceType.from_aws_response(instance_data)
-                    instance_types.append(instance_type)
-
-                next_token = response.get("NextToken")
-                if not next_token:
+                token = response.get("NextToken")
+                if not token or token in seen_tokens:
                     break
+                seen_tokens.add(token)
+                next_token = token
+
+            if not instance_types and skipped:
+                raise InstanceTypeError(
+                    "AWS returned instance types, but none of them could be read."
+                )
 
             instance_types = sorted(instance_types, key=lambda x: x.instance_type)
             

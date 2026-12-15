@@ -1,8 +1,8 @@
 """Filter modal for advanced instance filtering"""
 
 from textual.app import ComposeResult
-from textual.containers import Container, Vertical, Horizontal, Grid
-from textual.widgets import Static, Input, Select, Button, Checkbox
+from textual.containers import Container, Vertical, VerticalScroll, Horizontal
+from textual.widgets import Static, Input, Select, Button
 from textual.screen import ModalScreen
 from typing import Any
 
@@ -109,15 +109,18 @@ class FilterModal(ModalScreen):
     }
 
     #filter-modal {
-        width: 80;
-        height: auto;
-        max-height: 90%;
+        layout: vertical;
+        width: 96%;
+        max-width: 120;
+        height: 90%;
+        overflow: hidden;
         border: thick $primary;
         background: $surface;
-        padding: 1;
+        padding: 1 2;
     }
 
     #filter-header {
+        height: 1;
         text-align: center;
         text-style: bold;
         color: $primary;
@@ -125,27 +128,34 @@ class FilterModal(ModalScreen):
     }
 
     #filter-content {
+        height: 1fr;
+        min-height: 1;
+        scrollbar-gutter: stable;
+        scrollbar-color: $accent;
+        scrollbar-background: $panel;
+        scrollbar-size-vertical: 1;
+    }
+
+    #filter-columns {
         height: auto;
-        max-height: 1fr;
-        overflow-y: auto;
+        width: 100%;
     }
 
-    .filter-row {
-        height: 3;
-        margin: 1;
-        align: left middle;
-    }
-
-    .preset-row {
-        height: 3;
-        margin: 1;
-        align: left middle;
-        background: $surface-darken-1;
+    #filter-left, #filter-right {
+        width: 1fr;
+        height: auto;
         padding: 0 1;
     }
 
+    .filter-row, .preset-row {
+        height: 3;
+        width: 100%;
+        margin: 0;
+        align: left middle;
+    }
+
     .filter-label {
-        width: 25;
+        width: 14;
         margin-right: 1;
     }
 
@@ -167,6 +177,13 @@ class FilterModal(ModalScreen):
         width: 1fr;
     }
 
+    #filter-footer {
+        dock: bottom;
+        height: auto;
+        width: 100%;
+        background: $surface;
+    }
+
     #filter-buttons {
         height: 3;
         margin-top: 1;
@@ -178,8 +195,8 @@ class FilterModal(ModalScreen):
     }
 
     #filter-help {
+        height: 1;
         text-align: center;
-        margin-top: 1;
         color: $text-muted;
     }
     """
@@ -209,163 +226,131 @@ class FilterModal(ModalScreen):
         with Container(id="filter-modal"):
             yield Static("Filter Instances", id="filter-header")
 
-            with Vertical(id="filter-content"):
-                # Preset selector
-                with Horizontal(classes="preset-row"):
-                    yield Static("Load Preset:", classes="filter-label")
-                    yield Select(
-                        self._get_preset_options(),
-                        value="",
-                        id="preset-select",
-                        allow_blank=True
-                    )
+            with VerticalScroll(id="filter-content"):
+                with Horizontal(id="filter-columns"):
+                    with Vertical(id="filter-left"):
+                        yield from self._left_fields()
+                    with Vertical(id="filter-right"):
+                        yield from self._right_fields()
 
-                # vCPU filters
-                with Horizontal(classes="filter-row"):
-                    yield Static("vCPU Count:", classes="filter-label")
-                    yield Input(
-                        placeholder="Min",
-                        value=str(self.criteria.min_vcpu) if self.criteria.min_vcpu is not None else "",
-                        id="min-vcpu"
-                    )
-                    yield Static("-", classes="filter-separator")
-                    yield Input(
-                        placeholder="Max",
-                        value=str(self.criteria.max_vcpu) if self.criteria.max_vcpu is not None else "",
-                        id="max-vcpu"
-                    )
-
-                # Memory filters
-                with Horizontal(classes="filter-row"):
-                    yield Static("Memory (GB):", classes="filter-label")
-                    yield Input(
-                        placeholder="Min",
-                        value=str(self.criteria.min_memory_gb) if self.criteria.min_memory_gb is not None else "",
-                        id="min-memory"
-                    )
-                    yield Static("-", classes="filter-separator")
-                    yield Input(
-                        placeholder="Max",
-                        value=str(self.criteria.max_memory_gb) if self.criteria.max_memory_gb is not None else "",
-                        id="max-memory"
-                    )
-
-                # GPU filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Has GPU:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("Yes", "yes"), ("No", "no")],
-                        value=self.criteria.gpu_filter,
-                        id="gpu-filter"
-                    )
-
-                # Current generation filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Current Generation:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("Yes", "yes"), ("No", "no")],
-                        value=self.criteria.current_generation,
-                        id="current-gen-filter"
-                    )
-
-                # Burstable performance filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Burstable Performance:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("Yes", "yes"), ("No", "no")],
-                        value=self.criteria.burstable,
-                        id="burstable-filter"
-                    )
-
-                # Free tier filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Free Tier Eligible:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("Yes", "yes"), ("No", "no")],
-                        value=self.criteria.free_tier,
-                        id="free-tier-filter"
-                    )
-
-                # Architecture filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Architecture:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("x86_64", "x86_64"), ("ARM64", "arm64")],
-                        value=self.criteria.architecture,
-                        id="arch-filter"
-                    )
-
-                # Processor family filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Processor Family:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("Intel", "intel"), ("AMD", "amd"), ("Graviton (ARM)", "graviton")],
-                        value=self.criteria.processor_family,
-                        id="processor-family-filter"
-                    )
-
-                # Network performance filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Network Performance:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("Low", "low"), ("Moderate", "moderate"), ("High", "high"), ("Very High", "very_high")],
-                        value=self.criteria.network_performance,
-                        id="network-performance-filter"
-                    )
-
-                # Family filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Instance Families:", classes="filter-label")
-                    yield Input(
-                        placeholder="e.g., t3, m5, c6i (comma-separated)",
-                        value=self.criteria.family_filter,
-                        id="family-filter"
-                    )
-
-                # Storage type filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("Storage Type:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("EBS Only", "ebs_only"), ("Has Instance Store", "has_instance_store")],
-                        value=self.criteria.storage_type,
-                        id="storage-type-filter"
-                    )
-
-                # NVMe support filter
-                with Horizontal(classes="filter-row"):
-                    yield Static("NVMe Support:", classes="filter-label")
-                    yield Select(
-                        [("Any", "any"), ("Required", "required"), ("Supported", "supported"), ("Unsupported", "unsupported")],
-                        value=self.criteria.nvme_support,
-                        id="nvme-filter"
-                    )
-
-                # Price range filters
-                with Horizontal(classes="filter-row"):
-                    yield Static("Price Range ($/hr):", classes="filter-label")
-                    yield Input(
-                        placeholder="Min",
-                        value=str(self.criteria.min_price) if self.criteria.min_price is not None else "",
-                        id="min-price"
-                    )
-                    yield Static("-", classes="filter-separator")
-                    yield Input(
-                        placeholder="Max",
-                        value=str(self.criteria.max_price) if self.criteria.max_price is not None else "",
-                        id="max-price"
-                    )
-
-                # Buttons
+            with Vertical(id="filter-footer"):
                 with Horizontal(id="filter-buttons"):
-                    yield Button("Apply Filters", variant="primary", id="apply-button")
-                    yield Button("Save Preset", variant="default", id="save-preset-button")
-                    yield Button("Reset All", variant="default", id="reset-button")
-                    yield Button("Cancel", variant="default", id="cancel-button")
+                    yield Button("Apply", variant="primary", id="apply-button")
+                    yield Button("Save", id="save-preset-button")
+                    yield Button("Reset", id="reset-button")
+                    yield Button("Cancel", id="cancel-button")
+                yield Static("Esc: Cancel    * = custom preset", id="filter-help")
 
-            yield Static(
-                "Esc: Cancel  |  * = Custom Preset",
-                id="filter-help"
-            )
+    def _row(self, label: str, *controls: Static | Input | Select, preset: bool = False) -> ComposeResult:
+        with Horizontal(classes="preset-row" if preset else "filter-row"):
+            yield Static(label, classes="filter-label")
+            yield from controls
+
+    def _num(self, placeholder: str, value: int | float | None, widget_id: str) -> Input:
+        return Input(
+            placeholder=placeholder,
+            value="" if value is None else str(value),
+            id=widget_id,
+        )
+
+    def _choice(self, options: list[tuple[str, str]], value: str, widget_id: str) -> Select:
+        return Select(options, value=value, id=widget_id)
+
+    def _left_fields(self) -> ComposeResult:
+        yes_no = [("Any", "any"), ("Yes", "yes"), ("No", "no")]
+        yield from self._row(
+            "Preset",
+            Select(self._get_preset_options(), value="", id="preset-select", allow_blank=True),
+            preset=True,
+        )
+        yield from self._row(
+            "vCPU",
+            self._num("Min", self.criteria.min_vcpu, "min-vcpu"),
+            Static("-", classes="filter-separator"),
+            self._num("Max", self.criteria.max_vcpu, "max-vcpu"),
+        )
+        yield from self._row(
+            "Memory GB",
+            self._num("Min", self.criteria.min_memory_gb, "min-memory"),
+            Static("-", classes="filter-separator"),
+            self._num("Max", self.criteria.max_memory_gb, "max-memory"),
+        )
+        yield from self._row("GPU", self._choice(yes_no, self.criteria.gpu_filter, "gpu-filter"))
+        yield from self._row(
+            "Current gen",
+            self._choice(yes_no, self.criteria.current_generation, "current-gen-filter"),
+        )
+        yield from self._row(
+            "Burstable",
+            self._choice(yes_no, self.criteria.burstable, "burstable-filter"),
+        )
+        yield from self._row(
+            "Free tier",
+            self._choice(yes_no, self.criteria.free_tier, "free-tier-filter"),
+        )
+
+    def _right_fields(self) -> ComposeResult:
+        yield from self._row(
+            "Architecture",
+            self._choice(
+                [("Any", "any"), ("x86_64", "x86_64"), ("ARM64", "arm64")],
+                self.criteria.architecture,
+                "arch-filter",
+            ),
+        )
+        yield from self._row(
+            "Processor",
+            self._choice(
+                [("Any", "any"), ("Intel", "intel"), ("AMD", "amd"), ("Graviton", "graviton")],
+                self.criteria.processor_family,
+                "processor-family-filter",
+            ),
+        )
+        yield from self._row(
+            "Network",
+            self._choice(
+                [
+                    ("Any", "any"),
+                    ("Low", "low"),
+                    ("Moderate", "moderate"),
+                    ("High", "high"),
+                    ("Very High", "very_high"),
+                ],
+                self.criteria.network_performance,
+                "network-performance-filter",
+            ),
+        )
+        yield from self._row(
+            "Families",
+            Input(placeholder="t3, m5, c6i", value=self.criteria.family_filter, id="family-filter"),
+        )
+        yield from self._row(
+            "Storage",
+            self._choice(
+                [("Any", "any"), ("EBS Only", "ebs_only"), ("Instance Store", "has_instance_store")],
+                self.criteria.storage_type,
+                "storage-type-filter",
+            ),
+        )
+        yield from self._row(
+            "NVMe",
+            self._choice(
+                [
+                    ("Any", "any"),
+                    ("Required", "required"),
+                    ("Supported", "supported"),
+                    ("Unsupported", "unsupported"),
+                ],
+                self.criteria.nvme_support,
+                "nvme-filter",
+            ),
+        )
+        yield from self._row(
+            "Price $/hr",
+            self._num("Min", self.criteria.min_price, "min-price"),
+            Static("-", classes="filter-separator"),
+            self._num("Max", self.criteria.max_price, "max-price"),
+        )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Handle button presses"""

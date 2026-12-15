@@ -38,11 +38,11 @@ The TUI is built with Textual and follows a screen-based navigation pattern:
 2. **`src/ui/region_selector.py`** - Region selection screen
    - On selection, pushes `InstanceList` screen
 
-3. **`src/ui/instance_list.py`** - Hierarchical tree view
-   - Categories → Families → Instance Types
-   - Background pricing fetch using async workers
+3. **`src/ui/instance_list.py`** - Priced table of every type the region offers
+   - Rows come from `DescribeInstanceTypes`, paginated, with no local catalog
+   - Background pricing fetch using async workers; price cells update in place
    - Uses callbacks to update UI (`call_later()` for thread-safe updates)
-   - On instance selection, pushes `InstanceDetail` screen
+   - Enter pushes `InstanceDetail` on top of the list. Esc pops back to it
 
 4. **`src/ui/instance_detail.py`** - Detailed instance view
    - Shows compute, memory, network, storage, pricing
@@ -78,24 +78,13 @@ await pricing_service.get_on_demand_prices_batch(
 )
 ```
 
-### Tree State Preservation
+### Price updates
 
-The instance list uses a hierarchical tree with categories and families. To prevent UI flicker during pricing updates:
+On-demand prices arrive after the table is drawn. Most updates write the price cell in place. Every tenth price, and the final one, rebuilds the table so the sort (cheapest first) stays honest. The highlighted row is restored by its instance-type key.
 
-1. Expanded state is captured before rebuilding tree
-2. Tree is rebuilt with new data
-3. Expanded state is restored after rebuild
-4. Updates are throttled (every 10 prices) to minimize rebuilds
+### Catalog
 
-### Lazy Loading for Large Instance Lists
-
-The tree uses lazy loading to improve performance with large instance lists (500+ instances):
-- Category and family nodes are created immediately
-- Instance leaves are only added when a family node is first expanded
-- `_family_instances` dict stores instances per family for deferred loading
-- `_populated_families` set tracks which families have been populated
-- `_populate_family_instances()` method adds instance leaves on first expansion
-- Expanded state is preserved across tree rebuilds during pricing updates
+`InstanceService.get_instance_types` calls `DescribeInstanceTypes` with `MaxResults=100` and follows `NextToken` until AWS stops. A record that cannot be parsed is logged and skipped. The cost-optimization screen uses the same full-catalog walk, so an alternative past the first page is still considered.
 
 ## Data Models (Pydantic)
 

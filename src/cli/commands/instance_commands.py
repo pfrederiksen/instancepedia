@@ -23,14 +23,17 @@ def cmd_list(args) -> int:
 
     try:
         status(f"Fetching instance types for region {args.region}...", args.quiet)
-        instances = instance_service.get_instance_types(fetch_pricing=args.include_pricing)
+        sort_by = getattr(args, "sort", None) or "name"
+        # Sorting by price is meaningless until prices exist.
+        needs_pricing = bool(args.include_pricing or sort_by == "price")
+        instances = instance_service.get_instance_types(fetch_pricing=needs_pricing)
 
         # Apply non-price filters using unified filter service
         criteria = FilterCriteria.from_cli_args(args)
         instances = apply_filters(instances, criteria)
 
         # Fetch pricing if requested and not already fetched
-        if args.include_pricing and instances:
+        if needs_pricing and instances:
             instances = _fetch_pricing_for_instances(instances, args)
 
         # Re-apply price filters after pricing is fetched
@@ -40,8 +43,7 @@ def cmd_list(args) -> int:
                 max_price=criteria.max_price
             ))
 
-        # Sort instances
-        instances = sorted(instances, key=lambda x: x.instance_type)
+        instances = _sort_instances(instances, sort_by)
 
         # Output
         output = formatter.format_instance_list(instances, args.region)
@@ -52,6 +54,25 @@ def cmd_list(args) -> int:
     except Exception as e:
         print_error(str(e), debug=args.debug, exception=e)
         return 1
+
+
+def _sort_instances(instances: list, sort_by: str) -> list:
+    """Sort a listing. Unknown keys fall back to name."""
+    if sort_by == "price":
+        return sorted(
+            instances,
+            key=lambda inst: (
+                inst.pricing.on_demand_price
+                if inst.pricing and inst.pricing.on_demand_price is not None
+                else float("inf"),
+                inst.instance_type,
+            ),
+        )
+    if sort_by == "vcpu":
+        return sorted(instances, key=lambda inst: (inst.vcpu_info.default_vcpus, inst.instance_type))
+    if sort_by == "memory":
+        return sorted(instances, key=lambda inst: (inst.memory_info.size_in_gb, inst.instance_type))
+    return sorted(instances, key=lambda inst: inst.instance_type)
 
 
 def cmd_show(args) -> int:
